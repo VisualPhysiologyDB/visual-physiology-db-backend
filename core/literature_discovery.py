@@ -8,10 +8,10 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .bibliography import classify_identifier, compact, crossref_metadata, plain_text, safe_url
+from .bibliography import classify_identifier, compact, crossref_metadata, plain_text, publication_identity, safe_url
 from .metadata_recovery import digest
 from .models import (Reference, ReferenceMetadataAudit, DiscoveryRun, DiscoveryCheckpoint,
-                     LiteratureCandidate, DiscoveryIdentifier, DiscoveryEvidence, DiscoveryReviewEvent)
+                     LiteratureCandidate, DiscoveryIdentifier, DiscoveryEvidence, DiscoveryReviewEvent, LiteratureTriage)
 
 PROVIDERS = {'europepmc', 'crossref'}
 LIMITS = {'interval_days': (1, 365), 'initial_lookback_days': (1, 3650), 'overlap_days': (1, 365),
@@ -144,11 +144,14 @@ def identity_values(provider, metadata):
 
 
 def reference_matches(metadata):
-    doi, url = metadata.get('doi'), metadata.get('source_url')
+    doi_key = publication_identity(classify_identifier(metadata.get('doi'))['doi'])
+    keys = {publication_identity(metadata.get(field)) for field in ('doi', 'source_url')} - {None}
     matches = []
     for ref in Reference.objects.all():
-        other = classify_identifier(ref.doi)
-        if (doi and doi == other['doi']) or (url and url in {other['source_url'], ref.source_url}):
+        primary = publication_identity(ref.doi)
+        if doi_key and primary and primary.startswith('doi:') and primary != doi_key:
+            continue
+        if keys & {primary, publication_identity(ref.source_url)}:
             matches.append(ref)
     return sorted(matches, key=lambda r: ({'APPROVED': 0, 'PENDING': 1, 'REJECTED': 2}.get(r.status, 3), r.pk))
 
@@ -160,6 +163,13 @@ def inspect_candidate(provider, metadata):
         raise ValueError('Conflicting provider/DOI identities; human reconciliation required')
     if found:
         return 'rediscovered', found[0], []
+    if metadata.get('source_url'):
+        matched = inbox_identity_matches(metadata['source_url'])
+        # Preserve the existing DOI conflict check when a record supplies a new identifier.
+        if len(matched) > 1 or (matched and metadata['doi'] and matched[0].doi and matched[0].doi != metadata['doi']):
+            raise ValueError('Conflicting provider/DOI identities; human reconciliation required')
+        if matched:
+            return 'rediscovered', matched[0], []
     references = reference_matches(metadata)
     if references:
         return 'known_reference', None, [{'refid': r.pk, 'status': r.status} for r in references]
@@ -202,11 +212,65 @@ def pending_reference(candidate, user):
         **{f: candidate.metadata.get(f) for f in ('publication_date', 'online_date', 'print_date', 'year_of_publication')})
 
 
+def inbox_identity_matches(value, *, for_update=False):
+    key = publication_identity(value)
+    if not key:
+        return []
+    aliases = set(DiscoveryIdentifier.objects.filter(key=digest(key)).values_list('candidate_id', flat=True))
+    # Include old candidates whose original DOI or source URL predates the identifier table.
+    rows = LiteratureCandidate.objects.only('pk', 'doi', 'source_url')
+    matches = [row for row in rows if row.pk in aliases
+               or key in {publication_identity(row.doi), publication_identity(row.source_url)}]
+    if for_update:
+        return list(LiteratureCandidate.objects.select_for_update()
+                    .filter(pk__in=[row.pk for row in matches]).order_by('pk'))
+    return matches
+
+
+def validate_reference_for_extraction(reference):
+    if (reference and reference.status != 'APPROVED'
+            and LiteratureTriage.objects.filter(candidate__reference=reference, recommendation__decision='relevant').exists()):
+        raise ValidationError('A human must approve the agent-routed Reference before data entry.')
+
+
+def link_pending_reference(candidate, user, *, by_agent=False):
+    matches = reference_matches({'doi': candidate.doi, 'source_url': candidate.source_url})
+    if matches:
+        if matches[0].status == 'REJECTED':
+            raise ValidationError('Reconsider the rejected reference in References first.')
+        return matches[0]
+    ref = pending_reference(candidate, user)
+    ref.full_clean()
+    ref.save()
+    evidence = candidate.evidence.order_by('pk').first()
+    for field in ('doi', 'title', 'source_url', 'publication_date', 'online_date', 'print_date', 'year_of_publication'):
+        value = getattr(ref, field)
+        if value is not None:
+            ReferenceMetadataAudit.objects.create(
+                reference=ref, field=field, original_value=None, recovered_value=value,
+                provider=evidence.provider if evidence else 'literature inbox',
+                evidence_url=evidence.evidence_url if evidence else candidate.source_url,
+                retrieved_at=evidence.retrieved_at if evidence else timezone.now(),
+                decision='agent' if by_agent else 'curator', applied=True,
+                reason=f'{"Agent" if by_agent else "Curator"} {user.pk} queued a pending Reference for human approval.',
+                run_id=str(evidence.run_id) if evidence else '',
+                fingerprint=digest(['discovery', candidate.pk, ref.pk, field, value]),
+            )
+    return ref
+
+
 def validate_review(candidate, decision, data_status, note, user):
     if not user.is_active or not user.is_staff or not user.has_perm('core.change_literaturecandidate'):
         raise PermissionDenied('Literature inbox change permission required')
     if decision not in dict(LiteratureCandidate.DECISIONS) or data_status not in dict(LiteratureCandidate.DATA_STATES):
         raise ValidationError('Invalid review state')
+    if candidate.decision == 'HANDOFF':
+        if decision not in {'HANDOFF', 'ACCEPTED'}:
+            raise ValidationError('Review the linked paper in References.')
+        if decision == 'ACCEPTED' and candidate.reference.status != 'APPROVED':
+            raise ValidationError('A human must approve the linked Reference before accepting the handoff.')
+    elif decision == 'HANDOFF':
+        raise ValidationError('Agent handoff is set by the curation API.')
     if decision in {'REJECTED', 'DEFERRED'} or (candidate.decision == 'REJECTED' and decision != 'REJECTED'):
         if not note.strip() or (candidate.decision == 'REJECTED' and decision != 'REJECTED' and note.strip() == candidate.review_note.strip()):
             raise ValidationError('Write a reason for this decision; reconsideration needs a new explanation.')
@@ -225,33 +289,22 @@ def validate_review(candidate, decision, data_status, note, user):
 
 
 @transaction.atomic
-def review_candidate(pk, decision, data_status, note, user):
+def review_candidate(pk, decision, data_status, note, user, *, curated_categories=None):
     candidate = LiteratureCandidate.objects.select_for_update().get(pk=pk)
     validate_review(candidate, decision, data_status, note, user)
-    before = {'decision': candidate.decision, 'data_status': candidate.data_status, 'reference_id': candidate.reference_id}
+    before = {'decision': candidate.decision, 'data_status': candidate.data_status,
+              'reference_id': candidate.reference_id, 'curated_categories': candidate.curated_categories}
     if decision == 'ACCEPTED' and not candidate.reference_id:
-        matches = reference_matches({'doi': candidate.doi, 'source_url': candidate.source_url})
-        if matches:
-            candidate.reference = matches[0]
-        else:
-            ref = pending_reference(candidate, user)
-            ref.full_clean()
-            ref.save()
-            candidate.reference = ref
-            evidence = candidate.evidence.order_by('pk').first()
-            for field in ('doi', 'title', 'source_url', 'publication_date', 'online_date', 'print_date', 'year_of_publication'):
-                value = getattr(ref, field)
-                if value is not None:
-                    ReferenceMetadataAudit.objects.create(reference=ref, field=field, original_value=None, recovered_value=value,
-                        provider=evidence.provider if evidence else 'literature inbox', evidence_url=evidence.evidence_url if evidence else candidate.source_url,
-                        retrieved_at=evidence.retrieved_at if evidence else timezone.now(), decision='curator', applied=True,
-                        reason=f'Curator {user.pk} accepted a discovery suggestion; not automatically verified or published.',
-                        run_id=str(evidence.run_id) if evidence else '', fingerprint=digest(['discovery', candidate.pk, ref.pk, field, value]))
+        candidate.reference = link_pending_reference(candidate, user)
     candidate.decision, candidate.data_status, candidate.review_note = decision, data_status, note
+    if curated_categories is not None:
+        candidate.curated_categories = curated_categories or None
     candidate.reviewed_by, candidate.reviewed_at = user, timezone.now()
-    candidate.save(update_fields=['decision', 'data_status', 'review_note', 'reviewed_by', 'reviewed_at', 'reference'])
+    candidate.save(update_fields=['decision', 'data_status', 'review_note', 'reviewed_by', 'reviewed_at',
+                                  'reference', 'curated_categories'])
     DiscoveryReviewEvent.objects.create(candidate=candidate, reviewer=user, before=before,
-        after={'decision': decision, 'data_status': data_status, 'reference_id': candidate.reference_id}, note=note)
+        after={'decision': decision, 'data_status': data_status, 'reference_id': candidate.reference_id,
+               'curated_categories': candidate.curated_categories}, note=note)
     return candidate
 
 

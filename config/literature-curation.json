@@ -1,0 +1,13 @@
+{
+  "rubric_version": 2,
+  "priorities": [
+    {
+      "id": "opsin-spectral-sensitivity",
+      "description": "Prioritize measured opsin or visual pigment spectral sensitivity (including λmax) across taxa, especially measurements from heterologous expression or microspectrophotometry. Include reviews and compilations of published measurements as potential secondary sources."
+    },
+    {
+      "id": "opsin-lambda-max-predictions",
+      "description": "Retain papers that predict or estimate opsin spectral sensitivity or λmax from sequence, comparative analysis, or models. Record predictions separately from experimental measurements."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """Conservative identifier, method and date handling. No network at import time."""
 import re
 import unicodedata
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from .validators import partial_date
@@ -53,6 +53,20 @@ def classify_identifier(value):
         if re.fullmatch(r':?\s*(?:https?|ttps)(?:://)?(?:dx\.|doi[-.]org/)?', prefix, flags=re.I):
             kind = 'malformed_doi'
     return {'kind': kind, 'doi': None, 'source_url': url, 'candidate_doi': candidate.lower() if candidate else None}
+
+
+def publication_identity(value):
+    identifier = classify_identifier(value)
+    if identifier['doi']:
+        return 'doi:' + identifier['doi']
+    if identifier['source_url']:
+        url = urlsplit(identifier['source_url'])
+        host = url.netloc.lower()
+        default_port = ':443' if url.scheme == 'https' else ':80'
+        if host.endswith(default_port):
+            host = host.removesuffix(default_port)
+        return 'url:' + urlunsplit((url.scheme, host, url.path or '/', url.query, ''))
+    return None
 
 
 def reference_link(ref):

@@ -1,5 +1,14 @@
+from django import forms
 from django.contrib import admin
-from .models import Reference, Opsin, HeterologousData, CuratedSCP, DataSubmission, VisualAcuity, ReferenceMetadataAudit, SubmissionReceipt
+from django.db import transaction
+from django.db.models import Exists, OuterRef
+from django.urls import reverse
+from django.utils.html import format_html
+
+from .models import (Reference, Opsin, HeterologousData, CuratedSCP, DataSubmission, VisualAcuity,
+                     ReferenceMetadataAudit, SubmissionReceipt, LiteratureTriage, DiscoveryReviewEvent)
+from .curation_api import CATEGORIES
+from .literature_discovery import validate_reference_for_extraction
 
 @admin.action(description='Approve selected records')
 def approve_records(modeladmin, request, queryset):
@@ -21,16 +30,73 @@ class ApprovalModelAdmin(admin.ModelAdmin):
 
 @admin.register(Reference)
 class ReferenceAdmin(ApprovalModelAdmin):
-    list_display = ('refid', 'title', 'doi', 'publication_date', 'year_of_publication', 'status')
+    list_display = ('refid', 'title', 'doi', 'publication_date', 'year_of_publication', 'status', 'curation_source')
     search_fields = ('=refid', 'doi', 'title', 'source_url', 'raw_citation', 'mom_raw', 'measurement_methods', 'notes')
-    readonly_fields = ('source_data',)
+    readonly_fields = ('source_data', 'agent_handoff')
+    actions = ['approve_records', 'reject_records']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(agent_routed=Exists(
+            LiteratureTriage.objects.filter(candidate__reference_id=OuterRef('pk'), recommendation__decision='relevant')
+        ))
+
+    @admin.display(description='Curation', empty_value='—')
+    def curation_source(self, obj):
+        if obj.agent_routed:
+            return 'Agent classified · Human approval required' if obj.status == 'PENDING' else 'Agent classified'
+        return None
+
+    @admin.display(description='Agent handoff', empty_value='—')
+    def agent_handoff(self, obj):
+        if obj.pk:
+            triage = (LiteratureTriage.objects.filter(candidate__reference=obj, recommendation__decision='relevant')
+                      .select_related('candidate').first())
+            if triage:
+                categories = triage.candidate.curated_categories or triage.recommendation['categories']
+                labels = ', '.join(CATEGORIES[key] for key in categories)
+                return format_html('<a href="{}">{}</a><br>{}', reverse('admin:core_literaturecandidate_change',
+                    args=[triage.candidate_id]), labels, triage.recommendation['rationale'])
+        return None
+
+    def record_human_status(self, reference, previous, user):
+        if previous == reference.status:
+            return
+        handoffs = LiteratureTriage.objects.filter(
+            candidate__reference=reference, recommendation__decision='relevant')
+        for candidate_id in handoffs.values_list('candidate_id', flat=True):
+            DiscoveryReviewEvent.objects.create(
+                candidate_id=candidate_id, reviewer=user,
+                before={'reference_id': reference.pk, 'reference_status': previous},
+                after={'reference_id': reference.pk, 'reference_status': reference.status, 'actor_kind': 'human'},
+                note=f'Curator changed the linked Reference status to {reference.get_status_display()}.',
+            )
+
+    @transaction.atomic
+    def change_selected_status(self, request, queryset, status):
+        for ref in queryset.exclude(status=status).select_for_update().order_by('pk'):
+            previous = ref.status
+            ref.status, ref.approved_by = status, request.user
+            ref.save(update_fields=['status', 'approved_by', 'updated_at'])
+            self.record_human_status(ref, previous, request.user)
+
+    @admin.action(description='Approve selected records')
+    def approve_records(self, request, queryset):
+        self.change_selected_status(request, queryset, 'APPROVED')
+
+    @admin.action(description='Reject selected records')
+    def reject_records(self, request, queryset):
+        self.change_selected_status(request, queryset, 'REJECTED')
 
     def save_model(self, request, obj, form, change):
         from django.utils import timezone
         from .metadata_recovery import digest
         from .management.commands.enrich_references import FIELDS
         previous = Reference.objects.get(pk=obj.pk) if change else None
+        if not previous or obj.status != previous.status:
+            obj.approved_by = request.user if obj.status in {'APPROVED', 'REJECTED'} else None
         super().save_model(request, obj, form, change)
+        if previous:
+            self.record_human_status(obj, previous.status, request.user)
         for field in FIELDS:
             old = getattr(previous, field) if previous else None
             new = getattr(obj, field)
@@ -41,8 +107,17 @@ class ReferenceAdmin(ApprovalModelAdmin):
                     retrieved_at=stamp, decision='curator', applied=True, reason='Administrator edit',
                     run_id=str(stamp), fingerprint=digest([obj.pk, field, str(stamp), old, new]))
 
+class ExtractionForm(forms.ModelForm):
+    def clean_reference(self):
+        reference = self.cleaned_data['reference']
+        if not self.instance.pk or self.instance.reference_id != getattr(reference, 'pk', None):
+            validate_reference_for_extraction(reference)
+        return reference
+
+
 class HeterologousDataInline(admin.TabularInline):
     model = HeterologousData
+    form = ExtractionForm
     extra = 1
 
 @admin.register(Opsin)
@@ -54,6 +129,7 @@ class OpsinAdmin(ApprovalModelAdmin):
 
 @admin.register(HeterologousData)
 class HeterologousDataAdmin(ApprovalModelAdmin):
+    form = ExtractionForm
     list_display = ('hetid', 'get_opsin_organism', 'lambda_max', 'reference', 'status', 'is_inferred', 'source_dataset', 'duplicate_of')
     search_fields = ('opsin__genus', 'opsin__species', 'opsin__accession', 'reference__doi', 'source_record_id', 'inference_source')
     list_filter = ('status', ('duplicate_of', admin.EmptyFieldListFilter), 'is_inferred', 'source_dataset', 'opsin__gene_family')
@@ -77,6 +153,7 @@ class HeterologousDataAdmin(ApprovalModelAdmin):
 
 @admin.register(CuratedSCP)
 class CuratedSCPAdmin(ApprovalModelAdmin):
+    form = ExtractionForm
     list_display = ('scpid', 'get_organism', 'phylum', 'photoreceptor_type', 'lambda_max', 'reference', 'status', 'source_dataset', 'duplicate_of')
     search_fields = ('genus', 'species', 'phylum', 'reference__doi', 'source_record_id', 'notes')
     list_filter = ('status', ('duplicate_of', admin.EmptyFieldListFilter), 'source_dataset', 'photoreceptor_type', 'chromophore')
@@ -101,6 +178,7 @@ class DataSubmissionAdmin(admin.ModelAdmin):
 
 @admin.register(VisualAcuity)
 class VisualAcuityAdmin(ApprovalModelAdmin):
+    form = ExtractionForm
     list_display = ('acuid', 'genus', 'species', 'eye_type', 'cpd', 'reference', 'status', 'source_record_id')
     list_filter = ('status', 'eye_type', 'source_dataset')
     search_fields = ('genus', 'species', 'source_record_id', 'reference__doi', 'reference__title', 'notes')
@@ -132,6 +210,6 @@ class SubmissionReceiptAdmin(ImmutableAdmin):
     list_filter = ('created_at',)
     search_fields = ('reference__doi', 'reference__title', 'submitter_email', 'payload')
 
-# Private literature inbox and run history; no public API registration.
+# Private literature inbox and run history.
 from . import discovery_admin
 from . import tuning_admin

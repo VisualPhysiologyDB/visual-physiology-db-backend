@@ -29,13 +29,15 @@ class DiscoveryCheckpoint(models.Model):
 
 
 class LiteratureCandidate(models.Model):
-    DECISIONS = [('NEW', 'New'), ('ACCEPTED', 'Accepted'), ('REJECTED', 'Rejected'), ('DEFERRED', 'Deferred')]
+    DECISIONS = [('NEW', 'New'), ('HANDOFF', 'Agent classified'), ('ACCEPTED', 'Accepted'),
+                 ('REJECTED', 'Rejected'), ('DEFERRED', 'Deferred')]
     DATA_STATES = [('NEEDS_DATA', 'Needs data entry'), ('COMPLETE', 'Data entry complete'), ('NOT_NEEDED', 'No data entry needed')]
     title = models.TextField()
     doi = models.TextField(blank=True)
     source_url = models.TextField(blank=True)
     metadata = models.JSONField(default=dict, help_text='Provider metadata; verify against the paper before publishing.')
     categories = models.JSONField(default=list, help_text='Search relevance only; these are NOT verified measurement methods.')
+    curated_categories = models.JSONField(null=True, blank=True)
     decision = models.CharField(max_length=12, choices=DECISIONS, default='NEW', db_index=True)
     data_status = models.CharField(max_length=12, choices=DATA_STATES, default='NEEDS_DATA')
     review_note = models.TextField(blank=True, help_text='Required when rejecting, deferring or reopening a rejected suggestion.')
@@ -49,6 +51,7 @@ class LiteratureCandidate(models.Model):
         verbose_name = 'literature inbox item'
         verbose_name_plural = 'literature inbox'
         ordering = ['-first_seen']
+        permissions = [('triage_literature', 'Can triage literature through the agent API')]
 
     def __str__(self):
         return self.title[:120]
@@ -80,3 +83,12 @@ class DiscoveryReviewEvent(models.Model):
     before = models.JSONField(default=dict)
     after = models.JSONField(default=dict)
     note = models.TextField(blank=True)
+
+
+class LiteratureTriage(models.Model):
+    """Current agent recommendation. Earlier recommendations remain in the review history."""
+    candidate = models.OneToOneField(LiteratureCandidate, on_delete=models.PROTECT, related_name='triage')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    submission_hash = models.CharField(max_length=64)
+    recommendation = models.JSONField()

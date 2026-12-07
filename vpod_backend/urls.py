@@ -26,6 +26,7 @@ from rest_framework.routers import DefaultRouter
 from core.views import ReferenceViewSet, OpsinViewSet, HeterologousDataViewSet, CuratedSCPViewSet, DataSubmissionViewSet, VisualAcuityViewSet
 from django.views.generic import TemplateView
 from core.tuning_views import TuningCatalogue, TuningTemplates, TuningMapping
+from core.curation_api import CurationDecision, CurationQueue
 
 # Set up the API router
 router = DefaultRouter()
@@ -38,6 +39,8 @@ router.register(r'submissions', DataSubmissionViewSet) # New Submission Inbox
 
 
 urlpatterns = [
+    path('api/curation/queue/', CurationQueue.as_view(), name='curation-queue'),
+    path('api/curation/candidates/<int:pk>/decision/', CurationDecision.as_view(), name='curation-decision'),
     path('api/tuning-sites/', TuningCatalogue.as_view()),
     path('api/tuning-templates/', TuningTemplates.as_view()),
     path('api/tuning-mappings/', TuningMapping.as_view()),

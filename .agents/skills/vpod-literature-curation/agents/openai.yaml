@@ -1,0 +1,4 @@
+interface:
+  display_name: "VPOD Literature Curation"
+  short_description: "Triage and route VPOD literature for human review"
+  default_prompt: "Use $vpod-literature-curation to preview the next VPOD literature inbox batch."

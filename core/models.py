@@ -249,6 +249,6 @@ class SubmissionReceipt(models.Model):
 
 # Register the private discovery models with Django while keeping their schema together.
 from .discovery_models import (DiscoveryRun, DiscoveryCheckpoint, LiteratureCandidate,
-    DiscoveryIdentifier, DiscoveryEvidence, DiscoveryReviewEvent)
+    DiscoveryIdentifier, DiscoveryEvidence, DiscoveryReviewEvent, LiteratureTriage)
 
 from .tuning_models import TuningProtein, TuningEvidence, TuningCitation, TuningAudit, TuningCandidate

@@ -221,7 +221,9 @@ class SubmissionPermissionTests(TestCase):
         ref = Reference.objects.get(source_url='https://example.org/paper'); self.assertEqual(ref.status, 'PENDING')
         ref.status = 'REJECTED'; ref.save()
         response = self.client.post('/api/submissions/', {'submission_type': 'PUBLICATION', 'doi': self.payload['doi'], 'relevance': 'Visual Acuity'}, format='json')
-        self.assertEqual(response.data['reference_id'], ref.pk)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Reference.objects.filter(source_url=self.payload['doi']).count(), 1)
+        self.assertEqual(SubmissionReceipt.objects.filter(reference=ref).count(), 1)
         ref.refresh_from_db(); self.assertEqual(ref.status, 'REJECTED')
 
     def test_rejects_status_and_invalid_measurements(self):

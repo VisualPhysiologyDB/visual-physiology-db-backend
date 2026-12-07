@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError as ModelValidationError
 from rest_framework import serializers
 from .models import Reference, Opsin, HeterologousData, CuratedSCP, DataSubmission, VisualAcuity, SubmissionReceipt, ACUITY_MEASUREMENTS
 from .bibliography import classify_identifier, reference_link
+from .literature_discovery import inbox_identity_matches, reference_matches, validate_reference_for_extraction
 from .validators import positive_finite
 
 
@@ -167,16 +168,14 @@ class SubmissionCreateSerializer(serializers.Serializer):
 
     def get_or_create_reference(self, attrs, submitted_by):
         identifier = classify_identifier(attrs['doi'])
-        normalized = identifier['doi'] or identifier['source_url']
-        # Compare canonical DOIs across legacy URL/case variants; prefer approved,
-        # then pending, then rejected, and lowest refid within each status.
-        matches = []
-        for ref in Reference.objects.order_by('refid'):
-            other = classify_identifier(ref.doi)
-            if normalized == (other['doi'] or other['source_url'] or ref.source_url):
-                matches.append(ref)
+        candidates = inbox_identity_matches(attrs['doi'], for_update=True)
+        if any(c.decision == 'REJECTED' or (c.reference_id and c.reference.status == 'REJECTED') for c in candidates):
+            raise serializers.ValidationError({'doi': 'This publication is unavailable for submission.'})
+        matches = reference_matches(identifier)
         if matches:
-            return min(matches, key=lambda r: ({'APPROVED': 0, 'PENDING': 1, 'REJECTED': 2}[r.status], r.pk))
+            if matches[0].status == 'REJECTED':
+                raise serializers.ValidationError({'doi': 'This publication is unavailable for submission.'})
+            return matches[0]
         return Reference.objects.create(doi=identifier['doi'], source_url=identifier['source_url'],
             identifier_kind=identifier['kind'], year_of_publication=attrs.get('year_of_publication'),
             notes=attrs.get('notes'), status='PENDING', submitted_by=submitted_by)
@@ -201,6 +200,10 @@ class SubmissionCreateSerializer(serializers.Serializer):
         if attrs['submission_type'] == 'PUBLICATION':
             result.update(relevance=attrs['relevance'], reference_status=ref.status)
         else:
+            try:
+                validate_reference_for_extraction(ref)
+            except ModelValidationError as exc:
+                raise serializers.ValidationError({'doi': exc.messages}) from exc
             data_type = attrs['data_type']
             shared = {'reference': ref, 'submitted_by': user, 'status': 'PENDING'}
             if data_type == 'Visual Acuity':

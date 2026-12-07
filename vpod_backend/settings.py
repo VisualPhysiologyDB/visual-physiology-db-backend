@@ -35,6 +35,9 @@ ALLOWED_HOSTS = [host.strip() for host in os.environ.get(
     'ALLOWED_HOSTS', ','.join(DEFAULT_ALLOWED_HOSTS)
 ).split(',') if host.strip()] or DEFAULT_ALLOWED_HOSTS.copy()
 
+VPOD_CURATION_USERNAME = os.environ.get('VPOD_CURATION_USERNAME', '')
+VPOD_CURATION_TOKEN_SHA256 = os.environ.get('VPOD_CURATION_TOKEN_SHA256', '')
+
 
 # Application definition
 INSTALLED_APPS = [
