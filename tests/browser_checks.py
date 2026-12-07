@@ -55,13 +55,14 @@ with sync_playwright() as p:
         page.locator('#exportDataButton').click()
     path = download.value.path()
     exported = list(csv.DictReader(open(path)))
-    assert len(exported) == 549 and all(k in exported[0] for k in ['cpd', 'body_length_cm', 'interommatidial_angle_deg', 'acceptance_angle_deg', 'lens_diameter_mm', 'source_data'])
+    assert len(exported) == 549 and all(k in exported[0] for k in ['acuity_id', 'cpd', 'body_length_cm', 'interommatidial_angle_deg', 'acceptance_angle_deg', 'lens_diameter_mm', 'original_taxonomy', 'quality_flags'])
+    assert 'source_data' not in exported[0] and not any('.' in k for k in exported[0])
     page.locator('#copyDataButton').click()
     clipboard = page.evaluate('navigator.clipboard.readText()')
     assert len(list(csv.DictReader(io.StringIO(clipboard)))) == 549
     page.locator('#tableBody tr').first.locator('td').nth(5).locator('summary').click()
     assert page.locator('#tableBody details[open] dd').count() > 4
-    record('all 549 acuity records export/copy and full source details')
+    record('all 549 acuity records export/copy with selected scientific fields; full source details remain visible')
     page.locator('button', has_text='Contribute Data').click()
     page.locator('#tier-data').click()
     page.locator('#subType').select_option('Visual Acuity')

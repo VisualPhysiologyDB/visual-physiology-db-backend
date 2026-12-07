@@ -1,0 +1,370 @@
+{
+  "verified_on": "2026-12-07",
+  "change": "Explicit scientific CSV schemas for website downloads/copy; selected citations in tuning exports",
+  "checks": {
+    "node": [
+      "tests/data_checks.js passed",
+      "tests/export_checks.js passed"
+    ],
+    "browser_checks": 69,
+    "explorer": {
+      "checks": [
+        "opsins: source population available",
+        "opsins: every filtered record exported once",
+        "opsins: no internal or dotted columns",
+        "opsins: copy and download are identical",
+        "opsins: all sequence/taxonomy/accession values preserved",
+        "heterologous: source population available",
+        "heterologous: every filtered record exported once",
+        "heterologous: no internal or dotted columns",
+        "heterologous: copy and download are identical",
+        "heterologous: all sequence/taxonomy/accession values preserved",
+        "Heterologous: inference flags and both source roles preserved",
+        "Filtering changes rows without changing column schema",
+        "scp: source population available",
+        "scp: every filtered record exported once",
+        "scp: no internal or dotted columns",
+        "scp: copy and download are identical",
+        "visual-acuity: source population available",
+        "visual-acuity: every filtered record exported once",
+        "visual-acuity: no internal or dotted columns",
+        "visual-acuity: copy and download are identical",
+        "Acuity: optional units, nulls and raw taxonomy support retained",
+        "Acuity: missing CPD remains blank",
+        "references: source population available",
+        "references: every filtered record exported once",
+        "references: no internal or dotted columns",
+        "references: copy and download are identical",
+        "Paginated exports include both pages with stable headers",
+        "Unresolved citations and partial dates preserved",
+        "Titles retain full text and CSV escaping",
+        "Future API metadata stays out of downloads",
+        "Empty results do not export stale records",
+        "No browser exceptions"
+      ],
+      "exports": {
+        "opsins": {
+          "records": 3519,
+          "old_columns": 25,
+          "new_columns": 14,
+          "columns": [
+            "opsin_id",
+            "phylum",
+            "genus",
+            "species",
+            "gene_family",
+            "accession",
+            "protein_sequence",
+            "dna_sequence",
+            "reference_id",
+            "doi",
+            "title",
+            "publication_date",
+            "source_url",
+            "citation"
+          ]
+        },
+        "heterologous": {
+          "records": 1982,
+          "old_columns": 50,
+          "new_columns": 27,
+          "columns": [
+            "het_id",
+            "opsin_id",
+            "phylum",
+            "genus",
+            "species",
+            "gene_family",
+            "accession",
+            "protein_sequence",
+            "dna_sequence",
+            "mutations",
+            "lambda_max_nm",
+            "error_nm",
+            "cell_culture",
+            "is_inferred",
+            "inference_source",
+            "reference_id",
+            "doi",
+            "title",
+            "publication_date",
+            "source_url",
+            "citation",
+            "sequence_reference_id",
+            "sequence_doi",
+            "sequence_title",
+            "sequence_publication_date",
+            "sequence_source_url",
+            "sequence_citation"
+          ]
+        },
+        "scp": {
+          "records": 3796,
+          "old_columns": 27,
+          "new_columns": 16,
+          "columns": [
+            "scp_id",
+            "phylum",
+            "genus",
+            "species",
+            "photoreceptor_type",
+            "cell_subtype",
+            "chromophore",
+            "lambda_max_nm",
+            "error_nm",
+            "notes",
+            "reference_id",
+            "doi",
+            "title",
+            "publication_date",
+            "source_url",
+            "citation"
+          ]
+        },
+        "visual-acuity": {
+          "records": 549,
+          "old_columns": 31,
+          "new_columns": 21,
+          "columns": [
+            "acuity_id",
+            "genus",
+            "species",
+            "original_taxonomy",
+            "eye_type",
+            "cpd",
+            "body_length_cm",
+            "interommatidial_angle_deg",
+            "acceptance_angle_deg",
+            "lens_diameter_mm",
+            "feller_ref_id",
+            "source_dataset",
+            "source_record_id",
+            "notes",
+            "quality_flags",
+            "reference_id",
+            "doi",
+            "title",
+            "publication_date",
+            "source_url",
+            "citation"
+          ]
+        },
+        "references": {
+          "records": 604,
+          "old_columns": 15,
+          "new_columns": 7,
+          "columns": [
+            "reference_id",
+            "doi",
+            "title",
+            "publication_date",
+            "source_url",
+            "citation",
+            "measurement_methods"
+          ]
+        }
+      },
+      "javascript_errors": []
+    },
+    "tuning": {
+      "checks": [
+        "Beta notice visible",
+        "Default family uses bovine numbering",
+        "Cross-family sites hidden by default",
+        "Invertebrate context defaults to squid",
+        "Bovine E181 / squid E180 / spider E194",
+        "Mapped CSV includes evidence and DOI",
+        "Evidence CSV includes citation roles",
+        "Selected site highlighted in alignment",
+        "bovine structure mapped",
+        "bovine marks exactly one residue, not the whole chain",
+        "bovine author numbering preserved",
+        "squid structure mapped",
+        "squid marks exactly one residue, not the whole chain",
+        "squid author numbering preserved",
+        "spider structure mapped",
+        "spider marks exactly one residue, not the whole chain",
+        "spider author numbering preserved",
+        "PNG saved",
+        "View session restores marked residues locally",
+        "Uploaded PDB preserves arbitrary author numbering",
+        "Uploaded mmCIF maps correctly",
+        "Only sequence JSON sent by mapper, never coordinates",
+        "Mobile layout has no page-wide overflow",
+        "Changed inputs hide stale results",
+        "Untrusted header rendered as text",
+        "Cross-family warning visible",
+        "Mapping session restores inputs without trusting cached output",
+        "references explorer retained",
+        "references histogram retained",
+        "visual-acuity explorer retained",
+        "visual-acuity histogram retained",
+        "scp explorer retained",
+        "scp histogram retained",
+        "heterologous explorer retained",
+        "heterologous histogram retained",
+        "opsins explorer retained",
+        "No uncaught browser errors"
+      ],
+      "errors": [],
+      "requests": [
+        {
+          "url": "http://127.0.0.1:8776/",
+          "method": "GET"
+        },
+        {
+          "url": "https://cdn.tailwindcss.com/",
+          "method": "GET"
+        },
+        {
+          "url": "https://unpkg.com/lucide@latest",
+          "method": "GET"
+        },
+        {
+          "url": "https://cdn.jsdelivr.net/npm/chart.js",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/core/tuning.css",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/core/vpod-data.js",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/core/explorer.js",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/core/tuning.js",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/core/tuning-structures.js",
+          "method": "GET"
+        },
+        {
+          "url": "https://cdn.tailwindcss.com/3.4.17",
+          "method": "GET"
+        },
+        {
+          "url": "https://unpkg.com/lucide@1.88.0/dist/umd/lucide.min.js",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/opsins/",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-sites/",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-templates/",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-mappings/",
+          "method": "POST"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/vendor/molstar/molstar.css",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/vendor/molstar/molstar.js",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/core/tuning-structures/1u19.cif",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-mappings/",
+          "method": "POST"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/core/tuning-structures/2z73.cif",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-mappings/",
+          "method": "POST"
+        },
+        {
+          "url": "http://127.0.0.1:8776/static/core/tuning-structures/6i9k.cif",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-mappings/",
+          "method": "POST"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-mappings/",
+          "method": "POST"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-mappings/",
+          "method": "POST"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/tuning-mappings/",
+          "method": "POST"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/references/",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/visual-acuity/",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/scp/",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/heterologous/",
+          "method": "GET"
+        },
+        {
+          "url": "http://127.0.0.1:8776/api/opsins/",
+          "method": "GET"
+        }
+      ],
+      "browser": "151.0.7922.34"
+    },
+    "downloaded_tuning_csv_checks": [
+      "Selected citation fields only",
+      "No raw conditions in evidence CSV",
+      "No raw conditions in mapping source observations",
+      "Source dates included"
+    ],
+    "javascript_syntax": "passed",
+    "diff_whitespace": "passed"
+  },
+  "serving_database_unchanged": true,
+  "new_migrations": false,
+  "deployment_performed": false,
+  "environment": {
+    "python_environment": "vpod_env",
+    "browser_environment": "approved separate Playwright environment",
+    "database": "isolated SQLite copy",
+    "node": "Playwright-bundled Node"
+  },
+  "commands": [
+    "node tests/data_checks.js",
+    "node tests/export_checks.js",
+    "python tools/check_exports_browser.py --url http://127.0.0.1:8776 --output /tmp/vpod-export-browser",
+    "python tools/check_tuning_browser.py --url http://127.0.0.1:8776 --output /tmp/vpod-tuning-export-browser"
+  ],
+  "notes": [
+    "Database and JSON API unchanged.",
+    "Unknowns stay empty; dates preserve precision; both measurement and sequence citation roles retained.",
+    "Full metadata remains available via API/details/session JSON.",
+    "Source notes and scientific ambiguity flags retained where exported; full raw source snapshots omitted.",
+    "No production static collection or service restart performed."
+  ],
+  "temporary_test_server_stopped": true
+}

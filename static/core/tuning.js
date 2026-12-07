@@ -231,10 +231,11 @@
             const memberKeys = new Set(site?.members.map(m => m.evidence_key) || []);
             const supporting = result.evidence.filter(other => site ? memberKeys.has(other.key) : other.protein_key === r.source_protein && other.changes.some(c => c.position === r.source_position));
             const citations = [...new Map(supporting.flatMap(e => e.references).map(ref => [ref.doi || ref.refid, ref])).values()];
-            return {...r, published_notation: e?.original_notation || '', source_organism: e?.organism || '', source_conditions: e?.conditions || null, evidence_notes: e?.notes || 'Site-only mapping; no substitution or combined spectral effect assigned.',
+            return {...r, published_notation: e?.original_notation || '', source_organism: e?.organism || '', evidence_notes: e?.notes || 'Site-only mapping; no substitution or combined spectral effect assigned.',
                 source_locator: e?.source_locator || '', supporting_evidence_keys: supporting.map(e => e.key),
-                source_observations: supporting.map(e => ({evidence_key: e.key, organism: e.organism, original_notation: e.original_notation, shift_nm: e.shift_nm, combination_size: e.changes.length, conditions: e.conditions})),
+                source_observations: supporting.map(e => ({evidence_key: e.key, organism: e.organism, original_notation: e.original_notation, baseline_nm: e.baseline_nm, mutant_nm: e.mutant_nm, shift_nm: e.shift_nm, combination_size: e.changes.length})),
                 source_reference_ids: citations.map(ref => ref.refid), source_dois: citations.map(ref => ref.doi), source_titles: citations.map(ref => ref.title),
+                source_publication_dates: citations.map(ref => VpodData.referenceFields(ref).publication_date), source_urls: citations.map(ref => VpodData.referenceFields(ref).source_url),
                 catalogue_release: e?.release || [...new Set(supporting.map(e => e.release))], alignment_profile_sha256: result.profile_sha256, algorithm: result.algorithm, mafft_version: result.mafft_version, warning_effect_is_not_a_prediction: true};
         }));
     }
@@ -276,7 +277,7 @@
     $('tmFastaFile').onchange = async event => {try {const f = event.target.files[0]; if (!f) return; if (f.size > 60000) throw new Error('FASTA limit is 60 KB.'); $('tmFasta').value = await f.text(); invalidate();} catch (error) {status(error.message, true);}};
     $('tmProteinFind').onclick = proteinSearch;
     $('tmExport').onclick = () => {if (state.result) download('VPOD_mapped_sites.csv', mappingCSV(), 'text/csv;charset=utf-8');};
-    $('tmEvidenceExport').onclick = () => {if (state.result) download('VPOD_tuning_evidence.csv', csv(state.result.evidence.flatMap(e => e.references.map(r => ({evidence_key: e.key, title: e.title, category: e.category, organism: e.organism, subtype: e.subtype, numbering_protein: e.protein_key, changes: e.changes, original_notation: e.original_notation, baseline_label: e.baseline_label, baseline_nm: e.baseline_nm, mutant_nm: e.mutant_nm, source_shift_nm: e.shift_nm, conditions: e.conditions, notes: e.notes, source_locator: e.source_locator, release: e.release, ...Object.fromEntries(Object.entries(r).map(([k,v]) => ['reference_' + k, v]))})))), 'text/csv;charset=utf-8');};
+    $('tmEvidenceExport').onclick = () => {if (state.result) download('VPOD_tuning_evidence.csv', csv(VpodData.tuningEvidenceRows(state.result.evidence)), 'text/csv;charset=utf-8');};
     $('tmAlignmentExport').onclick = () => {if (state.result) download('VPOD_alignment.fasta', state.result.alignment.sequences.map(s => `>${s.name}\n${s.aligned}`).join('\n'));};
     $('tmSessionExport').onclick = () => {if (state.result) download('VPOD_mapping_session.json', JSON.stringify({kind: 'vpod-tuning-mapping', version: 1, saved_at: new Date().toISOString(), input: state.result.input, result: state.result}, null, 2), 'application/json');};
     $('tmSessionFile').onchange = async e => {try {await restore(e.target.files[0]);} catch (error) {status(error.message, true);} e.target.value = '';};

@@ -6,7 +6,7 @@ VPOD checks Europe PMC and Crossref for papers about opsins, heterologous expres
 
 ## Review papers
 
-In `/admin/`, open **Literature inbox** and filter **Decision → New**. Open a paper, follow its source link, then choose:
+In `/admin/`, open **Literature inbox** and filter **Decision → New**. The **Providers** column lists every provider with saved evidence for each paper. Use the **Provider** filter to focus on one source, or open the paper to see its search evidence before choosing a decision.
 
 | Decision | What happens |
 |---|---|
@@ -22,17 +22,20 @@ Edit [`config/literature.json`](../config/literature.json). It contains no secre
 
 | Setting | Default / easy change |
 |---|---|
-| `enabled` | `false` until you approve the pilot. Set `false` again to pause scheduled searching. |
-| `interval_days` | `7`; use `14` for fortnightly or `30` for roughly monthly. |
-| `max_new_candidates` | At most `40` new suggestions per run. Lower this to reduce your workload. |
-| `max_unreviewed` | Stops adding papers when New + Deferred reaches `200`. Review that backlog to resume. |
+| `enabled` | Set `false` to pause scheduled searching. |
+| `interval_days` | `1`, so the daily timer can start a new search cycle after the previous one completes. |
+| `max_new_candidates` | At most `50` new suggestions per run. Duplicate and filtered records leave the quota available for later pages. |
+| `max_unreviewed` | Stops adding papers when New + Deferred reaches `250`. Review that backlog to resume. |
+| `page_size` | Requests up to `30` records per page. |
+| `max_requests` | Bounds both processed pages and HTTP attempts, including retries, at `160` per run. |
+| `max_runtime_seconds` | Stops starting more work at `900` seconds. In-flight requests can take additional time. |
 | `any_terms` | A paper must contain at least one phrase from this group in its title/abstract. |
 | `required_any` | If nonempty, it must also contain at least one of these phrases. |
 | `exclude_terms` | Any matching phrase excludes a result. Start cautiously: exclusions can hide useful papers. |
 
 Example: add `"dragonfly"` to the visual-acuity query’s `required_any` list. Phrases ignore case and hyphen differences; plurals and synonyms need their own entries. Copy an existing query to add a topic, giving it a unique `name`. The command checks the file for mistakes before searching.
 
-The first search looks back 90 days. Subsequent searches overlap 30 days to catch delayed indexing. Dates refer to indexing, so an older publication can appear as a new discovery. Changes to search phrases start a fresh search window while preserving all review decisions.
+The first search looks back 90 days. Subsequent cycles overlap 7 days. Dates refer to indexing, so an older publication can appear as a new discovery. Changes to search phrases start a fresh search window while preserving all review decisions.
 
 ## Preview and enable
 
@@ -61,14 +64,14 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now vpod-literature.timer
 ```
 
-The timer checks daily around **02:00 America/Los_Angeles**; `interval_days` decides whether searching is due. A capped or failed run resumes on a later daily check. Changing the JSON needs no Gunicorn restart. To stop the timer: `sudo systemctl disable --now vpod-literature.timer`.
+The timer checks daily around **02:00 America/Los_Angeles**. A capped or failed run resumes the same search cycle on a later check. Its indexing cutoff stays fixed, and searches that already reached it wait for the next cycle. Changing the JSON needs no Gunicorn restart. To stop the timer, run `sudo systemctl disable --now vpod-literature.timer`.
 
 ## Safeguards and maintenance
 
 - Nothing is published automatically. Search labels never become verified measurement methods. Existing reference metadata and approval decisions are preserved.
 - Canonical DOIs and provider IDs prevent repeat suggestions. All existing Reference statuses count, including rejected. Similar titles and preprint/final versions are flagged for review, not automatically merged.
 - Requests use fixed provider hosts, timeouts, retries, caching and rate pacing. Page checkpoints survive failures; a local lock prevents overlapping runs. Retrieved text cannot run commands or change these rules.
-- Each week: review the inbox and check **Discovery runs** for `PARTIAL` or `INTERRUPTED`. Open the report under `var/discovery/reports/`, or run `journalctl -u vpod-literature.service -n 50`. Repeating `--apply` resumes safely. Budget limits are adjustable in the JSON; a repeated offset-limit warning needs a narrower query/window.
+- Review the inbox and check **Discovery runs**. `INBOX_FULL` means the run started with no room for suggestions. `PARTIAL` includes quota, budget and provider stops, and the report lists counts by provider. Open the report under `var/discovery/reports/` or run `journalctl -u vpod-literature.service -n 50`. Repeating `--apply` resumes progress. A repeated offset-limit warning calls for a narrower search term or window.
 - Back up the database and configuration. The database holds decisions, evidence and checkpoints. Old HTTP cache folders can be deleted; **do not delete review decisions** to clear a backlog. Review query usefulness periodically; provider coverage and missing abstracts can cause missed papers.
 
 No scheduler was installed or activated during implementation. See [verification results](../reports/literature-verification.json) and the [readable pilot](../reports/literature-pilot.html).

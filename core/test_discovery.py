@@ -45,7 +45,8 @@ class DiscoveryTests(TestCase):
         self.folder = Path(self.tmp.name)
         self.config = json.loads((Path(settings.BASE_DIR) / 'config/literature.json').read_text())
         # Tests must not inherit a maintainer’s enabled timer or local frequency.
-        self.config.update(enabled=False, interval_days=7, providers=['europepmc'], queries=[QUERY], initial_lookback_days=1, window_days=1, page_size=2)
+        self.config.update(enabled=False, interval_days=7, providers=['europepmc'], queries=[QUERY],
+                           initial_lookback_days=1, overlap_days=30, window_days=1, page_size=2)
         self.config_path = self.folder / 'config.json'
         self.out = self.folder / 'preview.json'
         self.user = User.objects.create_superuser('curator', 'curator@example.org', 'test-password')
@@ -92,6 +93,19 @@ class DiscoveryTests(TestCase):
         self.assertEqual(LiteratureCandidate.objects.count(), 1)
         self.assertEqual(DiscoveryEvidence.objects.count(), 2)
         self.assertEqual(Reference.objects.count(), 0)
+
+    def test_inbox_lists_and_filters_all_evidence_providers(self):
+        c = self.candidate()
+        second = self.candidate(2)
+        metadata = metadata_for('crossref', {'DOI': c.doi, 'title': [c.title]})
+        ingest('crossref', metadata, QUERY, 'https://api.crossref.org/works', timezone.now(), 'Phrase evidence', self.run)
+        self.client.force_login(self.user)
+        response = self.client.get('/admin/core/literaturecandidate/?provider=crossref')
+        self.assertContains(response, 'Europe PMC, Crossref')
+        self.assertContains(response, c.title)
+        self.assertNotContains(response, second.title)
+        response = self.client.get(f'/admin/core/literaturecandidate/{c.pk}/change/')
+        self.assertContains(response, 'Europe PMC, Crossref')
 
     def test_all_existing_reference_statuses_are_deduplicated(self):
         for number, status in enumerate(['APPROVED', 'PENDING', 'REJECTED'], 1):
@@ -289,7 +303,46 @@ class DiscoveryTests(TestCase):
         mocked = self.command(page([paper(2)]), apply=True)
         mocked.assert_not_called()
         self.assertEqual(LiteratureCandidate.objects.count(), 1)
-        self.assertEqual(json.loads(self.out.read_text())['status'], 'PARTIAL')
+        report = json.loads(self.out.read_text())
+        self.assertEqual(report['status'], 'INBOX_FULL')
+        self.assertEqual(report['providers'], {'europepmc': {}})
+
+    def test_pages_are_fetched_until_enough_new_candidates_are_found(self):
+        self.candidate(1)
+        self.config['max_new_candidates'] = 1
+        responses = [
+            page([paper(1), paper(2, title='Unrelated')], 'next'),
+            page([paper(3), paper(4)], 'third'),
+        ]
+        mocked = self.command(responses, apply=True)
+        self.assertEqual(mocked.call_count, 2)
+        self.assertEqual(DiscoveryCheckpoint.objects.get().position, {'cursor': 'next'})
+        report = json.loads(self.out.read_text())
+        self.assertEqual(report['stop_reason'], 'NEW_LIMIT')
+        self.assertEqual(report['providers']['europepmc'],
+                         {'pages': 2, 'scanned': 3, 'rediscovered': 1, 'filtered': 1, 'new': 1})
+
+    def test_partial_cycle_keeps_cutoff_and_skips_finished_queries_on_later_days(self):
+        self.config.update(enabled=True, queries=[QUERY, {**QUERY, 'name': 'opsins', 'any_terms': ['opsin']}],
+                           max_requests=1)
+        first_day = timezone.now().replace(year=2026, month=9, day=8)
+        with patch('django.utils.timezone.now', return_value=first_day):
+            first = self.command(page([]), apply=True, if_due=True)
+        with patch('django.utils.timezone.now', return_value=first_day + timedelta(days=1)):
+            second = self.command(page([]), apply=True, if_due=True)
+        self.assertEqual(first.call_count, 1)
+        self.assertEqual(second.call_count, 1)
+        self.assertIn('opsin', second.call_args.args[0])
+        self.assertIn('2026-09-07', second.call_args.args[0])
+        self.assertEqual(DiscoveryRun.objects.filter(config_hash=digest(self.config)).first().status, 'COMPLETE')
+        self.assertEqual(set(DiscoveryCheckpoint.objects.values_list('completed_through', flat=True)), {date(2026, 9, 7)})
+
+    def test_incomplete_streams_rotate_between_budget_limited_runs(self):
+        self.config.update(queries=[QUERY, {**QUERY, 'name': 'opsins', 'any_terms': ['opsin']}], max_requests=1)
+        self.command(page([paper(1), paper(2)], 'next'), apply=True)
+        second = self.command(page([]), apply=True)
+        self.assertIn('opsin', second.call_args.args[0])
+        self.assertEqual(DiscoveryCheckpoint.objects.get(query_name='msp').position, {'cursor': 'next'})
 
     def test_network_retries_cache_and_long_rate_deferral(self):
         from unittest.mock import Mock

@@ -259,7 +259,7 @@ function toggleFilters() {
     $('advancedFilters').classList.toggle('hidden');
     $('filterToggleText').textContent = $('advancedFilters').classList.contains('hidden') ? 'Show Advanced Filters' : 'Hide Advanced Filters';
 }
-function formatDataForExport() {return VpodData.exportCSV(filteredData);}
+function formatDataForExport() {return VpodData.exportCSV(filteredData, currentTab);}
 function downloadCSV() {
     const data = formatDataForExport(); if (!data) return alert('No data to export.');
     const url = URL.createObjectURL(new Blob([data], {type: 'text/csv;charset=utf-8'}));

@@ -2,6 +2,7 @@
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils.html import format_html
 
@@ -9,6 +10,21 @@ from .bibliography import safe_url
 from .literature_discovery import review_candidate, validate_review
 from .models import (LiteratureCandidate, DiscoveryRun, DiscoveryCheckpoint,
                      DiscoveryEvidence, DiscoveryReviewEvent)
+
+PROVIDER_LABELS = {'europepmc': 'Europe PMC', 'crossref': 'Crossref'}
+
+
+class EvidenceProviderFilter(admin.SimpleListFilter):
+    title = 'provider'
+    parameter_name = 'provider'
+
+    def lookups(self, request, model_admin):
+        return tuple(PROVIDER_LABELS.items())
+
+    def queryset(self, request, queryset):
+        if self.value() in PROVIDER_LABELS:
+            return queryset.filter(**{f'has_{self.value()}': True})
+        return queryset
 
 
 class ReadOnlyDiscoveryAdmin(admin.ModelAdmin):
@@ -45,15 +61,26 @@ class HistoryInline(EvidenceInline):
 
 @admin.register(LiteratureCandidate)
 class LiteratureInboxAdmin(admin.ModelAdmin):
-    list_display = ('title', 'decision', 'data_status', 'categories', 'first_seen', 'reference_link')
-    list_filter = ('decision', 'data_status', 'first_seen')
+    list_display = ('title', 'providers', 'decision', 'data_status', 'categories', 'first_seen', 'reference_link')
+    list_filter = ('decision', EvidenceProviderFilter, 'data_status', 'first_seen')
     search_fields = ('title', 'doi', 'review_note', 'metadata', 'categories')
-    readonly_fields = ('title', 'doi', 'paper_link', 'categories', 'metadata', 'reference_link',
+    readonly_fields = ('title', 'doi', 'paper_link', 'providers', 'categories', 'metadata', 'reference_link',
                        'first_seen', 'last_seen', 'reviewed_by', 'reviewed_at')
-    fields = ('title', 'doi', 'paper_link', 'categories', 'decision', 'review_note', 'data_status',
+    fields = ('title', 'doi', 'paper_link', 'providers', 'categories', 'decision', 'review_note', 'data_status',
               'reference_link', 'metadata', 'first_seen', 'last_seen', 'reviewed_by', 'reviewed_at')
     inlines = [EvidenceInline, HistoryInline]
     actions = None
+
+    def get_queryset(self, request):
+        evidence = DiscoveryEvidence.objects.filter(candidate_id=OuterRef('pk'))
+        return super().get_queryset(request).annotate(**{
+            f'has_{provider}': Exists(evidence.filter(provider=provider))
+            for provider in PROVIDER_LABELS
+        })
+
+    @admin.display(description='Providers')
+    def providers(self, obj):
+        return ', '.join(label for key, label in PROVIDER_LABELS.items() if getattr(obj, f'has_{key}')) or '—'
 
     def has_add_permission(self, request):
         return False

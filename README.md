@@ -180,6 +180,26 @@ Publication dates are ISO partial strings: `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`. P
 
 The reference histogram counts **reference records**, including remaining duplicate publications; multiple methods do not multiply counts. Unknown years are excluded/reported, and all intervening years appear, including zero counts. The CPD histogram uses variable-width categorical intervals with boundaries `0, .05, .1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, +∞`. Positive values are lower-inclusive/upper-exclusive. Bars are counts, not density and not a logarithmic axis. Displayed ranges run from the first to the last populated bin of the filtered data; empty bins within that range remain visible. Wavelength charts use the same rule for their 10 nm bins. It reports plotted/excluded observations. Both charts and exports use the complete filtered public table population; the client follows every API page if pagination is later enabled. Copy produces the same CSV as download, retaining full text and quoting; spreadsheet-formula-leading strings receive a protective apostrophe, while JSON API values remain unchanged.
 
+## Website downloads
+
+**Export CSV** and **Copy** use the same filtered rows and explicit columns for each tab. Column names are lowercase `snake_case`, with units where appropriate. They no longer flatten every nested API field into the file.
+
+| Data | Main exported fields |
+|---|---|
+| Opsins | `opsin_id`, phylum/genus/species, gene family, accession, protein and DNA sequences, source citation |
+| Heterologous / inferred | `het_id`, linked opsin fields, mutations, `lambda_max_nm`, `error_nm`, culture, `is_inferred`, `inference_source`, measurement and sequence citations |
+| SCP | `scp_id`, available taxonomy, receptor type/subtype, chromophore, `lambda_max_nm`, `error_nm`, scientific notes and citation |
+| Acuity | `acuity_id`, available taxonomy, eye type, CPD and all optional measurements with units, source IDs/FellerRefID, notes, quality flags and citation |
+| References | `reference_id`, `doi`, `title`, `publication_date`, `source_url`, `citation`, `measurement_methods` |
+
+`doi`, `title`, `publication_date`, `source_url` and `reference_id` describe the row's primary source. In heterologous exports that is the measurement source; `sequence_*` columns independently describe the linked protein's source. These roles may cite the same publication, but a different sequence source is never discarded or substituted for a missing measurement source. `citation` retains the supplied citation when no DOI is recorded.
+
+Dates retain their recorded precision (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`); an existing year fills an otherwise missing date. Unknowns are empty cells, while real zero errors and `false` inference flags remain explicit. `error_nm` is the reported error, not an assertion that it is SD or SE. Legacy zero wavelength sentinels remain zero in the file and mean unknown, as in the API. Protein/DNA sequences and titles retain their full text. Acuity `original_taxonomy` preserves source text when it differs from normalized genus/species; quality flags remain readable text.
+
+Separate online/print dates, identifier classifications, approval status, raw MOM, and full source/audit JSON are omitted from routine CSVs. They remain available in the existing API and detail views. Tuning evidence CSVs use the same selected bibliography fields, retain citation-specific assay values and IDs, and omit raw matching-condition objects. Mapping CSVs retain coordinate/compatibility warnings and supporting observations; saved mapping-session JSON retains the full reproducibility data.
+
+**Header change:** downstream scripts using `hetid`, `opsin.genus`, `lambda_max`, `reference.doi`, etc. must use `het_id`, `genus`, `lambda_max_nm`, `doi`, etc. The JSON API and database schema are unchanged. To update the served downloads, deploy the code, collect static files using the serving configuration, and follow the normal service reload process. No migration or data reimport is required.
+
 ## Tests and verification
 
 ```bash
@@ -187,6 +207,7 @@ python manage.py check
 python manage.py makemigrations --check --dry-run
 python manage.py test core
 node tests/data_checks.js  # Node 18+; browser toolchain includes a compatible Node binary
+node tests/export_checks.js
 # Optional browser checks: isolated localhost database only; creates one pending test submission.
 env -u PIP_TARGET PIP_CONFIG_FILE=/dev/null python -m pip install -r requirements-dev.txt
 python -m playwright install chromium

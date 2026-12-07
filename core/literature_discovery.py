@@ -1,7 +1,7 @@
 """Bounded, deterministic discovery. Provider text is data, never executable instructions."""
 import json
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from urllib.parse import quote, urlencode
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -256,14 +256,26 @@ def review_candidate(pk, decision, data_status, note, user):
 
 
 def due(config, today):
-    last = DiscoveryRun.objects.filter(status='COMPLETE', config_hash=digest(config)).first()
-    return config['enabled'] and (last is None or (today - last.finished_at.date()).days >= config['interval_days'])
+    last = DiscoveryRun.objects.filter(config_hash=digest(config)).first()
+    return config['enabled'] and (
+        last is None or last.status != 'COMPLETE' or (today - last.finished_at.date()).days >= config['interval_days']
+    )
+
+
+def cycle_end(config_hash, today):
+    last = DiscoveryRun.objects.filter(config_hash=config_hash).first()
+    # Only new-format runs have a fixed end. Older runs retain their individual checkpoints.
+    if last and last.status != 'COMPLETE' and last.summary.get('cycle_end'):
+        return date.fromisoformat(last.summary['cycle_end'])
+    return today - timedelta(days=1)
 
 
 def initial_checkpoint(provider, query, config, end):
     key = digest([provider, query, config['window_days'], config['initial_lookback_days']])
     saved = DiscoveryCheckpoint.objects.filter(key=key).first()
     checkpoint = saved or DiscoveryCheckpoint(key=key, provider=provider, query_name=query['name'])
+    if checkpoint.completed_through and checkpoint.completed_through >= end:
+        return None
     if not checkpoint.window_start:
         start = checkpoint.completed_through - timedelta(days=config['overlap_days'] - 1) if checkpoint.completed_through else end - timedelta(days=config['initial_lookback_days'] - 1)
         checkpoint.window_start = start

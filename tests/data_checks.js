@@ -13,6 +13,6 @@ assert.deepEqual(trimEmptyBins(acuityHistogram([{cpd: 1.5}, {cpd: null}])), {lab
 assert.deepEqual(trimEmptyBins(acuityHistogram([{cpd: null}])), {labels: [], counts: [], plotted: 0, excluded: 1});
 for (const value of ['javascript:alert(1)', 'data:text/html,x', 'https://user:pass@host.test']) assert.equal(safeLink(value), null);
 assert.equal(safeLink('https://doi.org/10.1234/example'), 'https://doi.org/10.1234/example');
-const csv = exportCSV([{title: '=formula,"quoted"', year: 0, notes: null}]);
-assert(csv.includes('"\'=formula,""quoted"""')); assert(csv.includes('"0"'));
+const csv = exportCSV([{title: '=formula,"quoted"', publication_date: '2020', notes: null}], 'references');
+assert(csv.includes('"\'=formula,""quoted"""')); assert(csv.includes('"2020"'));
 console.log('Histogram boundaries, counts, unknowns, duplicate counting, safe URLs and CSV checks passed.');

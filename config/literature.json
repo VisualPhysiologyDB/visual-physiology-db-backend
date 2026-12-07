@@ -5,7 +5,7 @@
   "overlap_days": 30,
   "window_days": 7,
   "max_new_candidates": 40,
-  "max_unreviewed": 200,
+  "max_unreviewed": 250,
   "max_requests": 80,
   "max_runtime_seconds": 600,
   "page_size": 50,
@@ -20,18 +20,40 @@
       "category": "Opsin / spectral tuning",
       "any_terms": [
         "opsin",
+        "opsins",
+        "non-visual opsin",
         "rhodopsin",
-        "visual pigment"
+        "rhodopsins",
+        "visual pigment",
+        "visual pigments",
+        "photopigment",
+        "photopigments",
+        "cone pigment",
+        "cone pigments",
+        "melanopsin",
+        "retinochrome"
       ],
       "required_any": [
         "spectral tuning",
         "spectral sensitivity",
+        "spectral sensitivities",
         "lambda max",
         "λmax",
+        "λ max",
         "absorption maximum",
-        "heterologous",
-        "decapods",
-        "non-visual"
+        "absorption maxima",
+        "absorbance maximum",
+        "absorbance maxima",
+        "spectral absorbance",
+        "absorbance spectrum",
+        "absorbance spectra",
+        "spectral absorption",
+        "peak sensitivity",
+        "peak wavelength",
+        "opsin",
+        "opsins",
+        "rhodopsin",
+        "rhodopsins"
       ],
       "exclude_terms": [],
       "crossref_query": "opsin"
@@ -41,16 +63,32 @@
       "category": "Heterologous expression",
       "any_terms": [
         "opsin",
+        "opsins",
         "rhodopsin",
-        "visual pigment"
+        "rhodopsins",
+        "visual pigment",
+        "visual pigments",
+        "photopigment",
+        "photopigments",
+        "cone pigment",
+        "cone pigments",
+        "melanopsin",
+        "retinochrome"
       ],
       "required_any": [
-        "heterologous",
-        "reconstituted",
-        "reconstitution"
+        "heterologous expression",
+        "heterologously expressed",
+        "heterologous system",
+        "spectral sensitivity",
+        "reconstituted pigment",
+        "reconstituted pigments",
+        "pigment reconstitution",
+        "in vitro reconstitution",
+        "in vitro expression",
+        "functional expression"
       ],
       "exclude_terms": [],
-      "crossref_query": "opsin heterologous expression"
+      "crossref_query": "rhodopsin"
     },
     {
       "name": "msp-scp",
@@ -59,9 +97,30 @@
         "microspectrophotometry",
         "microspectrophotometric",
         "single cell photometry",
-        "single-cell photometry"
+        "single-cell photometry",
+        "microspectrophotometer",
+        "single photoreceptor photometry"
       ],
-      "required_any": [],
+      "required_any": [
+        "photoreceptor",
+        "photoreceptors",
+        "retina",
+        "retinal",
+        "rod",
+        "rods",
+        "cone",
+        "cones",
+        "visual pigment",
+        "visual pigments",
+        "photopigment",
+        "photopigments",
+        "opsin",
+        "opsins",
+        "rhodopsin",
+        "compound eye",
+        "compound eyes",
+        "spectral sensitivity"
+      ],
       "exclude_terms": [],
       "crossref_query": "microspectrophotometry"
     },
@@ -79,7 +138,10 @@
         "spectral tuning",
         "spectral response",
         "spectral responses",
-        "wavelength sensitivity"
+        "wavelength sensitivity",
+        "spectral sensitivities",
+        "spectral responsivity",
+        "spectral sensitivity curves"
       ],
       "exclude_terms": [],
       "crossref_query": "electroretinography"
@@ -91,7 +153,8 @@
         "visual acuity",
         "spatial acuity",
         "spatial resolving power",
-        "interommatidial angle"
+        "interommatidial angle",
+        "visual resolving power"
       ],
       "required_any": [
         "cycles per degree",
@@ -110,10 +173,105 @@
         "mammal",
         "reptile",
         "amphibian",
-        "animal"
+        "animal",
+        "cycles per visual degree",
+        "compound eyes",
+        "ants",
+        "shark",
+        "sharks",
+        "shrimp",
+        "teleost",
+        "teleosts",
+        "elasmobranch",
+        "elasmobranchs",
+        "gecko",
+        "squid",
+        "octopus"
       ],
       "exclude_terms": [],
-      "crossref_query": "visual acuity"
+      "crossref_query": "elasmobranch"
+    },
+    {
+      "name": "photoreceptor-spectra",
+      "category": "Photoreceptor spectral sensitivity",
+      "any_terms": [
+        "photoreceptor",
+        "photoreceptors",
+        "cone outer segment",
+        "cone outer segments",
+        "rod outer segment",
+        "rod outer segments",
+        "compound eye",
+        "compound eyes",
+        "retinula cell",
+        "retinula cells"
+      ],
+      "required_any": [
+        "spectral sensitivity",
+        "spectral sensitivities",
+        "spectral absorbance",
+        "spectral absorption",
+        "absorbance spectrum",
+        "absorbance spectra",
+        "spectral properties",
+        "wavelength sensitivity",
+        "action spectrum",
+        "action spectra"
+      ],
+      "exclude_terms": [],
+      "crossref_query": "photoreceptor"
+    },
+    {
+      "name": "behavioral-acuity",
+      "category": "Visual acuity",
+      "any_terms": [
+        "optomotor",
+        "optokinetic",
+        "optomotor response",
+        "optokinetic response"
+      ],
+      "required_any": [
+        "visual acuity",
+        "spatial acuity",
+        "spatial resolution",
+        "spatial resolving power",
+        "visual resolving power",
+        "spatial frequency threshold",
+        "spatial frequency limit",
+        "cycles per degree",
+        "cycles/degree",
+        "cycles per visual degree"
+      ],
+      "exclude_terms": [],
+      "crossref_query": "optomotor"
+    },
+    {
+      "name": "anatomical-acuity",
+      "category": "Visual acuity",
+      "any_terms": [
+        "retinal ganglion cell",
+        "retinal ganglion cells",
+        "retinal topography",
+        "interommatidial angle",
+        "interommatidial angles",
+        "ommatidial density",
+        "cone density",
+        "acceptance angle"
+      ],
+      "required_any": [
+        "visual acuity",
+        "spatial acuity",
+        "spatial resolution",
+        "spatial resolving power",
+        "visual resolving power",
+        "nyquist frequency",
+        "nyquist limit",
+        "cycles per degree",
+        "cycles/degree",
+        "cycles per visual degree"
+      ],
+      "exclude_terms": [],
+      "crossref_query": "interommatidial"
     }
   ]
 }
